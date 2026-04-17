@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>لوحة التحكم - أسواق ريادة المستهلك</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+        body { background: linear-gradient(145deg, #0b1a33, #1e2b3c); color: #e2e8f0; padding: 20px; }
+
+        #loginOverlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; z-index: 10000;
+        }
+        .login-box { background: #0f172a; padding: 40px; border-radius: 40px; text-align: center; width: 300px; }
+        .login-box h2 { color: #fbbf24; margin-bottom: 20px; }
+        .login-box input { width: 100%; padding: 12px; border-radius: 40px; border: none; margin-bottom: 20px; background: #1e293b; color: white; }
+        .login-box button { background: #fbbf24; color: #0f172a; border: none; padding: 12px 30px; border-radius: 40px; font-weight: bold; cursor: pointer; width: 100%; }
+
+        .admin-container { max-width: 1400px; margin: 0 auto; }
+        h1 { text-align: center; margin-bottom: 30px; color: #fbbf24; }
+
+        .admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 20px; }
+
+        .admin-card {
+            background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(10px); border-radius: 30px; padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 1px solid #334155; transition: 0.3s;
+        }
+        .admin-card:hover { transform: translateY(-5px); }
+        .admin-card h2 { color: #fbbf24; margin-bottom: 15px; border-bottom: 2px solid #334155; padding-bottom: 10px; }
+
+        .admin-form { display: flex; flex-direction: column; gap: 15px; }
+        .admin-form input, .admin-form textarea, .admin-form select { padding: 12px; border-radius: 40px; border: none; background: #1e293b; color: white; }
+        .admin-form button { background: #fbbf24; color: #0f172a; border: none; padding: 12px; border-radius: 40px; font-weight: 700; cursor: pointer; }
+
+        .admin-list { background: #1e293b; border-radius: 20px; padding: 15px; max-height: 300px; overflow-y: auto; }
+        .admin-item {
+            background: #2d3a4f; padding: 10px 15px; border-radius: 40px; margin-bottom: 8px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .admin-item button { background: #ef4444; color: white; border: none; padding: 5px 15px; border-radius: 30px; cursor: pointer; margin-right: 5px; }
+        .admin-item button.edit { background: #3b82f6; }
+        .admin-item button.toggle-hidden { background: #f59e0b; }
+        .hidden-store { opacity: 0.6; text-decoration: line-through; }
+
+        .image-preview { width: 100px; height: 100px; border-radius: 10px; object-fit: cover; border: 2px solid #fbbf24; margin-top: 5px; display: none; }
+        .image-preview.show { display: block; }
+        .image-preview-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+        .image-preview-grid img { width: 80px; height: 80px; border-radius: 8px; object-fit: cover; border: 2px solid #fbbf24; }
+
+        .back-link { display: inline-block; background: #3b82f6; color: white; padding: 10px 25px; border-radius: 40px; text-decoration: none; font-weight: 600; margin-bottom: 20px; }
+        .back-link:hover { background: #2563eb; }
+
+        .toast-message {
+            position: fixed; bottom: 20px; left: 20px; background: #10b981; color: white; padding: 12px 24px;
+            border-radius: 40px; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,0.2); z-index: 9999; animation: slideIn 0.3s ease;
+        }
+        @keyframes slideIn { from { transform: translateX(-100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        .auto-save-badge {
+            position: fixed; top: 10px; right: 10px; background: #fbbf24; color: #0f172a;
+            padding: 5px 15px; border-radius: 20px; font-size: 12px; font-weight: bold; z-index: 9999;
+        }
+
+        .preview-btn, .publish-btn {
+            position: fixed; bottom: 20px; background: #3b82f6; color: white; border: none;
+            padding: 12px 25px; border-radius: 40px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 9999; transition: 0.2s;
+        }
+        .preview-btn:hover, .publish-btn:hover { transform: scale(1.05); }
+        .publish-btn { right: 180px; background: #10b981; }
+        .preview-btn { right: 20px; }
+    </style>
+</head>
+<body>
+    <div id="loginOverlay">
+        <div class="login-box">
+            <h2>تسجيل الدخول</h2>
+            <input type="password" id="secretCodeInput" placeholder="الرمز السري">
+            <button onclick="checkLogin()">دخول</button>
+        </div>
+    </div>
+
+    <div class="admin-container" id="adminContent" style="display: none;">
+        <div class="auto-save-badge" id="autoSaveBadge">✓ جميع التغييرات محفوظة</div>
+        <a href="index.html" class="back-link">← العودة للموقع</a>
+        <h1>لوحة التحكم</h1>
+
+        <div class="admin-grid">
+            <!-- عداد الزوار -->
+            <div class="admin-card">
+                <h2>عداد الزوار</h2>
+                <div style="background:#fbbf24; color:#0f172a; padding:15px; border-radius:40px; text-align:center; font-size:1.5rem;">
+                    عدد الزوار: <span id="visitorCount">0</span>
+                </div>
+                <button id="resetVisitorBtn" style="background:#f59e0b; padding:10px; border:none; border-radius:40px; font-weight:bold; width:100%; margin-top:10px;">إعادة تعيين العداد</button>
+            </div>
+
+            <!-- الإعدادات العامة -->
+            <div class="admin-card">
+                <h2>الإعدادات العامة</h2>
+                <div class="admin-form">
+                    <label>العملة</label>
+                    <select id="currencySelect">
+                        <option value="SAR">ريال سعودي (ر.س)</option>
+                        <option value="USD">دولار ($)</option>
+                        <option value="OMR">ريال عماني (ر.ع.)</option>
+                        <option value="QAR">ريال قطري (ر.ق)</option>
+                        <option value="AED">درهم إماراتي (د.إ)</option>
+                    </select>
+                    <label>اللغة</label>
+                    <select id="languageSelect">
+                        <option value="ar">العربية</option>
+                        <option value="en">English</option>
+                    </select>
+                    <label><input type="checkbox" id="showSaudiFlagCheckbox"> عرض علم السعودية</label>
+                    <label><input type="checkbox" id="cartEnabledCheckbox"> تفعيل سلة التسوق</label>
+                    <label><input type="checkbox" id="enableUserProfileCheckbox"> تفعيل صفحة المستخدم</label>
+                    <h3>طرق إرسال الطلبات</h3>
+                    <label><input type="checkbox" id="orderWhatsappCheckbox"> واتساب</label>
+                    <label><input type="checkbox" id="orderEmailCheckbox"> البريد الإلكتروني</label>
+                    <label><input type="checkbox" id="orderChatCheckbox"> محادثة المدير</label>
+                    <label>البريد الإلكتروني لاستقبال رسائل الاتصال</label>
+                    <input type="email" id="contactEmail" placeholder="admin@example.com">
+                    <button id="saveGeneralSettings">حفظ الإعدادات</button>
+                </div>
+            </div>
+
+            <!-- شارات الثقة -->
+            <div class="admin-card">
+                <h2>شارات الثقة</h2>
+                <div class="admin-form">
+                    <textarea id="trustBadgesInput" rows="3" placeholder="روابط الصور (كل رابط في سطر)"></textarea>
+                    <button id="saveTrustBadges">حفظ الشارات</button>
+                </div>
+                <div class="admin-list" id="trustBadgesList"></div>
+            </div>
+
+            <!-- المسابقات -->
+            <div class="admin-card">
+                <h2>المسابقات</h2>
+                <div class="admin-form" id="contestForm">
+                    <input type="hidden" id="editContestId">
+                    <input type="text" id="contestName" placeholder="اسم المسابقة">
+                    <textarea id="contestDescription" placeholder="وصف المسابقة"></textarea>
+                    <input type="date" id="contestEndDate">
+                    <button id="addContestBtn">➕ إضافة مسابقة</button>
+                    <button id="updateContestBtn" style="display:none;">تحديث المسابقة</button>
+                </div>
+                <div class="admin-list" id="contestsList"></div>
+            </div>
+
+            <!-- إعدادات التصميم -->
+            <div class="admin-card">
+                <h2>إعدادات التصميم</h2>
+                <div class="admin-form">
+                    <label>خلفية الأقسام</label><input type="text" id="categoryBg">
+                    <label>لون نص الفئات</label><input type="color" id="categoryText">
+                    <label>حجم خط الفئات</label><input type="text" id="categoryFontSize" placeholder="2rem">
+                    <label>خلفية المتاجر</label><input type="color" id="storeBg">
+                    <label>لون نص المتاجر</label><input type="color" id="storeText">
+                    <label>حجم خط المتاجر</label><input type="text" id="storeFontSize" placeholder="1.3rem">
+                    <label>خلفية المنتجات</label><input type="color" id="productBg">
+                    <label>لون نص المنتجات</label><input type="color" id="productText">
+                    <label>حجم خط المنتجات</label><input type="text" id="productFontSize" placeholder="0.85rem">
+                    <label>خلفية الإعلانات</label><input type="text" id="adBg" placeholder="linear-gradient(...)">
+                    <label>لون نص الإعلانات</label><input type="color" id="adText">
+                    <label>حجم خط الإعلانات</label><input type="text" id="adFontSize" placeholder="1.1rem">
+                    <label>حجم الخط العام</label><input type="text" id="generalFontSize" placeholder="1rem">
+                    <button id="saveDesignSettings">حفظ</button>
+                </div>
+            </div>
+
+            <!-- الإعلانات الدوارة -->
+            <div class="admin-card">
+                <h2>الإعلانات الدوارة</h2>
+                <div class="admin-form" id="carouselForm">
+                    <input type="hidden" id="editCarouselId">
+                    <input type="text" id="carouselName" placeholder="اسم الإعلان">
+                    <input type="url" id="carouselLink" placeholder="الرابط">
+                    <label>صورة الإعلان</label>
+                    <input type="text" id="carouselImage" placeholder="رابط الصورة">
+                    <input type="file" id="carouselImageFile" accept="image/*" onchange="previewImage(this, 'previewCarousel')">
+                    <img id="previewCarousel" class="image-preview">
+                    <input type="number" id="carouselOrder" placeholder="الترتيب">
+                    <label><input type="checkbox" id="carouselActive" checked> نشط</label>
+                    <button id="addCarouselBtn">➕ إضافة</button>
+                    <button id="updateCarouselBtn" style="display:none;">تحديث</button>
+                </div>
+                <div class="admin-list" id="carouselList"></div>
+            </div>
+
+            <!-- الترويسة -->
+            <div class="admin-card">
+                <h2>الترويسة العلوية</h2>
+                <div class="admin-form">
+                    <input type="text" id="headerTitleInput" placeholder="العنوان">
+                    <input type="text" id="headerSubtitleInput" placeholder="النص الفرعي">
+                    <label>صور الخلفية (روابط)</label>
+                    <textarea id="headerImagesInput" rows="3"></textarea>
+                    <label>رفع صور</label>
+                    <input type="file" id="headerImagesFile" accept="image/*" multiple>
+                    <button id="saveHeaderBtn">حفظ</button>
+                </div>
+            </div>
+
+            <!-- شريط الإعلانات النصي -->
+            <div class="admin-card">
+                <h2>شريط الإعلانات النصي</h2>
+                <div class="admin-form">
+                    <textarea id="tickerTextsInput" rows="3" placeholder="نص1, نص2, نص3"></textarea>
+                    <button id="saveTickerBtn">حفظ</button>
+                </div>
+            </div>
+
+            <!-- الفئات -->
+            <div class="admin-card">
+                <h2>الفئات</h2>
+                <div class="admin-form" id="categoryForm">
+                    <input type="hidden" id="editCategoryId">
+                    <input type="text" id="categoryName" placeholder="الاسم" required>
+                    <input type="text" id="categoryIcon" placeholder="أيقونة" required>
+                    <input type="text" id="categorySlug" placeholder="slug" required>
+                    <input type="color" id="categoryColor" value="#9b4d96">
+                    <label>الصورة المميزة</label><input type="text" id="categoryFeaturedImage">
+                    <input type="file" id="categoryFeaturedImageFile" accept="image/*" onchange="previewImage(this, 'previewFeaturedImage')">
+                    <img id="previewFeaturedImage" class="image-preview">
+                    <label>صورة الفهرس</label><input type="text" id="categoryIndexImage">
+                    <input type="file" id="categoryIndexImageFile" accept="image/*" onchange="previewImage(this, 'previewIndexImage')">
+                    <img id="previewIndexImage" class="image-preview">
+                    <label><input type="checkbox" id="categoryShowInIndex" checked> عرض في الفهرس</label>
+                    <label>ترتيب الفهرس</label><input type="number" id="categoryIndexOrder" value="0">
+                    <label>نص الإعلان للفئة</label><textarea id="categoryAdText"></textarea>
+                    <label><input type="checkbox" id="categoryAdEnabled"> تفعيل الإعلان</label>
+                    <button id="addCategoryBtn">➕ إضافة</button>
+                    <button id="updateCategoryBtn" style="display:none;">تحديث</button>
+                </div>
+                <div class="admin-list" id="categoriesList"></div>
+            </div>
+
+            <!-- المتاجر -->
+            <div class="admin-card">
+                <h2>المتاجر</h2>
+                <div class="admin-form">
+                    <select id="storeCategorySelect"><option>اختر الفئة</option></select>
+                </div>
+                <div class="admin-form" id="storeForm">
+                    <input type="hidden" id="editStoreId">
+                    <input type="text" id="storeName" placeholder="اسم المتجر" required>
+                    <label>الشعار</label><input type="text" id="storeLogo">
+                    <input type="file" id="storeLogoFile" accept="image/*" onchange="previewImage(this, 'previewStoreLogo')">
+                    <img id="previewStoreLogo" class="image-preview">
+                    <input type="url" id="storeExternalUrl" placeholder="الرابط الخارجي">
+                    <input type="text" id="storeDescription" placeholder="الوصف">
+                    <input type="text" id="storePhone" placeholder="الهاتف">
+                    <input type="text" id="storeAddress" placeholder="العنوان">
+                    <label><input type="checkbox" id="storeHidden"> إخفاء</label>
+                    <label>نمط العرض</label>
+                    <select id="storeProductDisplayMode">
+                        <option value="grid">شبكي</option>
+                        <option value="list">قائمة أفقية</option>
+                    </select>
+                    <label>عدد الأشرطة الأفقية (3-10)</label>
+                    <input type="number" id="storeProductDisplayBars" min="3" max="10" value="3">
+                    <label>عدد المنتجات</label>
+                    <input type="number" id="storeProductDisplayCount" value="10" min="1">
+                    <button id="addStoreBtn">➕ إضافة</button>
+                    <button id="updateStoreBtn" style="display:none;">تحديث</button>
+                </div>
+                <div class="admin-list" id="storesList"></div>
+            </div>
+
+            <!-- المنتجات -->
+            <div class="admin-card">
+                <h2>المنتجات</h2>
+                <div class="admin-form">
+                    <select id="productCategorySelect"><option>اختر الفئة</option></select>
+                    <select id="productStoreSelect"><option>اختر المتجر</option></select>
+                </div>
+                <div class="admin-form" id="productForm">
+                    <input type="hidden" id="editProductStoreId">
+                    <input type="hidden" id="editProductId">
+                    <input type="text" id="productName" placeholder="اسم المنتج" required>
+                    <input type="number" id="productOldPrice" placeholder="السعر القديم" required>
+                    <input type="number" id="productNewPrice" placeholder="السعر الجديد" required>
+                    <label>الصورة</label><input type="text" id="productImage">
+                    <input type="file" id="productImageFile" accept="image/*" onchange="previewImage(this, 'previewProduct')">
+                    <img id="previewProduct" class="image-preview">
+                    <input type="url" id="productLink" placeholder="الرابط">
+                    <button id="addProductBtn">➕ إضافة</button>
+                    <button id="updateProductBtn" style="display:none;">تحديث</button>
+                </div>
+                <div class="admin-list" id="productsList"></div>
+            </div>
+
+            <!-- التقييمات -->
+            <div class="admin-card">
+                <h2>تقييمات العملاء</h2>
+                <div class="admin-form" id="testimonialForm">
+                    <input type="hidden" id="editTestimonialIndex">
+                    <input type="text" id="testimonialName" placeholder="الاسم" required>
+                    <label>الصورة</label><input type="text" id="testimonialImage">
+                    <input type="file" id="testimonialImageFile" accept="image/*" onchange="previewImage(this, 'previewTestimonial')">
+                    <img id="previewTestimonial" class="image-preview">
+                    <input type="number" id="testimonialRating" placeholder="التقييم (1-5)" min="1" max="5" required>
+                    <textarea id="testimonialReview" placeholder="النص" required></textarea>
+                    <button id="addTestimonialBtn">➕ إضافة</button>
+                    <button id="updateTestimonialBtn" style="display:none;">تحديث</button>
+                </div>
+                <div class="admin-list" id="testimonialsList"></div>
+            </div>
+
+            <!-- التذييل -->
+            <div class="admin-card">
+                <h2>التذييل</h2>
+                <div class="admin-form">
+                    <input type="email" id="footerEmail" placeholder="البريد الإلكتروني">
+                    <input type="text" id="footerPhone" placeholder="الهاتف">
+                    <input type="url" id="footerWhatsapp" placeholder="رابط الواتساب">
+                    <label>روابط التواصل (أيقونة:رابط)</label>
+                    <textarea id="footerSocial" rows="3"></textarea>
+                    <label>طرق الدفع (أيقونات)</label>
+                    <input type="text" id="footerPayments" placeholder="fab fa-cc-visa, fab fa-cc-mastercard">
+                    <button id="saveFooterBtn">حفظ</button>
+                </div>
+            </div>
+
+            <!-- أذونات المتاجر -->
+            <div class="admin-card">
+                <h2>أذونات المتاجر</h2>
+                <div class="admin-form">
+                    <select id="storePermissionSelect"><option>اختر الفئة</option></select>
+                    <select id="storePermissionStoreSelect"><option>اختر المتجر</option></select>
+                    <input type="text" id="storeOwnerCode" placeholder="الرمز السري للمالك">
+                    <label><input type="checkbox" id="storeAllowUpload"> السماح برفع الشعار</label>
+                    <button id="saveStorePermissions">حفظ</button>
+                </div>
+            </div>
+
+            <!-- رسائل الاتصال -->
+            <div class="admin-card">
+                <h2>رسائل الاتصال</h2>
+                <div class="admin-list" id="messagesList"></div>
+            </div>
+        </div>
+    </div>
+
+    <button class="preview-btn" id="previewChangesBtn" style="display: none;">
+        <i class="fas fa-eye"></i> معاينة التغييرات
+    </button>
+    <button class="publish-btn" id="publishBtn" style="display: none; right: 180px;">
+        <i class="fas fa-globe"></i> نشر التحديثات
+    </button>
+
+    <script src="admin.js"></script>
+</body>
+</html>
